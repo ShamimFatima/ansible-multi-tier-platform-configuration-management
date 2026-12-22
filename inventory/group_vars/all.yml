@@ -1,0 +1,13 @@
+---
+admin_group: devops
+admin_users:
+  - alice
+  - bob
+baseline_packages:
+  - curl
+  - vim
+  - htop
+  - git
+  - sudo
+environment_name: production
+application_port: 8080

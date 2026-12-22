@@ -1,0 +1,4 @@
+---
+application_port: 8082
+node_role: secondary_web
+app_env: canary

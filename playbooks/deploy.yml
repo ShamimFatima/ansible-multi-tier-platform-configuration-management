@@ -1,0 +1,79 @@
+---
+- name: Rolling application deployment with automatic rollback
+  hosts: webservers
+  become: true
+  gather_facts: true
+  serial: 1
+  max_fail_percentage: 0
+
+  vars:
+    health_path: /healthz
+    version_file: /var/www/app/VERSION
+
+  pre_tasks:
+    - name: Validate target version
+      ansible.builtin.assert:
+        that:
+          - target_version is defined
+          - target_version is match('^[0-9]+\\.[0-9]+\\.[0-9]+$')
+        fail_msg: "Provide a valid semantic version such as 1.1.0"
+
+    - name: Read currently deployed version
+      ansible.builtin.slurp:
+        src: "{{ version_file }}"
+      register: current_version_file
+      failed_when: false
+
+    - name: Save previous version
+      ansible.builtin.set_fact:
+        previous_version: >-
+          {{ (current_version_file.content | default(''))
+             | b64decode | trim
+             if current_version_file.content is defined else '0.0.0' }}
+
+  tasks:
+    - name: Deploy and verify application
+      block:
+        - name: Deploy requested version
+          ansible.builtin.include_role:
+            name: webserver
+          vars:
+            app_version: "{{ target_version }}"
+
+        - name: Apply pending handlers
+          ansible.builtin.meta: flush_handlers
+
+        - name: Verify application health
+          ansible.builtin.uri:
+            url: "http://127.0.0.1:{{ http_published_port }}{{ health_path }}"
+            status_code: 200
+          delegate_to: localhost
+          become: false
+          register: health
+          retries: 5
+          delay: 2
+          until: health.status == 200
+
+        - name: Verify deployed version
+          ansible.builtin.uri:
+            url: "http://127.0.0.1:{{ http_published_port }}/"
+            return_content: true
+          delegate_to: localhost
+          become: false
+          register: deployed_page
+          failed_when: target_version not in deployed_page.content
+
+      rescue:
+        - name: Report rollback
+          ansible.builtin.debug:
+            msg: "Rolling back {{ inventory_hostname }} to {{ previous_version }}"
+
+        - name: Restore previous version
+          ansible.builtin.include_role:
+            name: webserver
+          vars:
+            app_version: "{{ previous_version }}"
+
+        - name: Stop failed deployment
+          ansible.builtin.fail:
+            msg: "Deployment of {{ target_version }} failed on {{ inventory_hostname }}; rolled back to {{ previous_version }}"

@@ -1,0 +1,20 @@
+---
+- name: Apply baseline configuration
+  ansible.builtin.import_playbook: playbooks/baseline.yml
+  tags: [baseline]
+
+- name: Install custom facts
+  ansible.builtin.import_playbook: playbooks/facts.yml
+  tags: [facts]
+
+- name: Configure web servers
+  ansible.builtin.import_playbook: playbooks/webservers.yml
+  tags: [web]
+
+- name: Configure database
+  ansible.builtin.import_playbook: playbooks/database.yml
+  tags: [database]
+
+- name: Apply final security hardening
+  ansible.builtin.import_playbook: playbooks/final-hardening.yml
+  tags: [security]

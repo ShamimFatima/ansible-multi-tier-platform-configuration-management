@@ -1,0 +1,75 @@
+---
+- name: Apply baseline configuration
+  hosts: all
+  become: true
+  gather_facts: true
+
+  tasks:
+    - name: Update apt package cache
+      ansible.builtin.apt:
+        update_cache: true
+        cache_valid_time: 3600
+
+    - name: Install baseline packages
+      ansible.builtin.apt:
+        name: "{{ baseline_packages }}"
+        state: present
+
+    - name: Create DevOps administration group
+      ansible.builtin.group:
+        name: "{{ admin_group }}"
+        state: present
+
+    - name: Create baseline administrator accounts
+      ansible.builtin.user:
+        name: "{{ item }}"
+        groups: "{{ admin_group }}"
+        append: true
+        shell: /bin/bash
+        create_home: true
+        state: present
+      loop: "{{ admin_users }}"
+
+    - name: Configure passwordless sudo for DevOps group
+      ansible.builtin.copy:
+        dest: /etc/sudoers.d/devops
+        content: "%{{ admin_group }} ALL=(ALL) NOPASSWD:ALL\n"
+        owner: root
+        group: root
+        mode: "0440"
+        validate: "visudo -cf %s"
+
+    - name: Configure managed node message of the day
+      ansible.builtin.copy:
+        dest: /etc/motd
+        content: |
+          ========================================
+          Ansible Managed Infrastructure
+          Host: {{ inventory_hostname }}
+          Environment: Production Lab
+          ========================================
+        owner: root
+        group: root
+        mode: "0644"
+
+    - name: Harden SSH password authentication
+      ansible.builtin.lineinfile:
+        path: /etc/ssh/sshd_config
+        regexp: '^\s*#?\s*PasswordAuthentication\s+'
+        line: "PasswordAuthentication no"
+        validate: "sshd -t -f %s"
+      notify: Restart SSH
+
+    - name: Ensure SSH public key authentication is enabled
+      ansible.builtin.lineinfile:
+        path: /etc/ssh/sshd_config
+        regexp: '^\s*#?\s*PubkeyAuthentication\s+'
+        line: "PubkeyAuthentication yes"
+        validate: "sshd -t -f %s"
+      notify: Restart SSH
+
+  handlers:
+    - name: Restart SSH
+      ansible.builtin.service:
+        name: ssh
+        state: restarted

@@ -1,0 +1,4 @@
+---
+application_port: 8081
+node_role: primary_web
+app_env: staging

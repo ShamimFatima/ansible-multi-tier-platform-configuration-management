@@ -1,0 +1,7 @@
+[application]
+name=ansible-multi-tier-platform
+environment=production
+owner=platform
+
+[owner]
+team=platform

@@ -1,0 +1,51 @@
+---
+- name: Deploy application status page
+  hosts: webservers
+  become: true
+  gather_facts: true
+
+  vars:
+    status_root: /var/www/app/status
+
+  tasks:
+    - name: Install required web package
+      ansible.builtin.apt:
+        name: nginx
+        state: present
+
+    - name: Create status directory
+      ansible.builtin.file:
+        path: "{{ status_root }}"
+        state: directory
+        owner: www-data
+        group: www-data
+        mode: "0755"
+
+    - name: Deploy status page
+      ansible.builtin.copy:
+        dest: "{{ status_root }}/index.html"
+        owner: www-data
+        group: www-data
+        mode: "0644"
+        content: |
+          <html>
+          <head><title>Acme Shop Status</title></head>
+          <body>
+          <h1>Acme Shop Service Status</h1>
+          <p>status=ok</p>
+          <p>Host: {{ inventory_hostname }}</p>
+          </body>
+          </html>
+
+    - name: Verify status page exists
+      ansible.builtin.stat:
+        path: "{{ status_root }}/index.html"
+      register: status_file
+
+    - name: Assert status page was created
+      ansible.builtin.assert:
+        that:
+          - status_file.stat.exists
+          - status_file.stat.isreg
+        fail_msg: "Status page deployment failed"
+        success_msg: "Status page deployed successfully"

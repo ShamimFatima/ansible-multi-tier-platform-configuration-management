@@ -1,0 +1,26 @@
+---
+- name: Install and refresh custom Ansible facts
+  hosts: all
+  become: true
+  gather_facts: true
+
+  tasks:
+    - name: Create custom facts directory
+      ansible.builtin.file:
+        path: /etc/ansible/facts.d
+        state: directory
+        owner: root
+        group: root
+        mode: "0755"
+
+    - name: Install platform custom facts
+      ansible.builtin.copy:
+        src: "{{ playbook_dir }}/../facts/custom.fact"
+        dest: /etc/ansible/facts.d/custom.fact
+        owner: root
+        group: root
+        mode: "0644"
+
+    - name: Refresh Ansible local facts
+      ansible.builtin.setup:
+        filter: ansible_local

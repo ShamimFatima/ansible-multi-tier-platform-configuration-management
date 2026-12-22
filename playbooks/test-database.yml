@@ -1,0 +1,26 @@
+---
+- name: Verify application database connectivity
+  hosts: webservers
+  gather_facts: false
+
+  tasks:
+    - name: Query database from web nodes
+      ansible.builtin.command:
+        argv:
+          - mysql
+          - --host=db1
+          - --user=appuser
+          - --batch
+          - --skip-column-names
+          - --execute=SHOW DATABASES
+      environment:
+        MYSQL_PWD: "{{ hostvars['db1']['db_password'] }}"
+      register: database_query
+      changed_when: false
+      no_log: true
+
+    - name: Verify application database exists
+      ansible.builtin.assert:
+        that:
+          - "'appdb' in database_query.stdout"
+        success_msg: "Application database is accessible from {{ inventory_hostname }}"
